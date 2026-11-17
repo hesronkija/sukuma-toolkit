@@ -45,16 +45,43 @@ class Translator:
         self.tgt_id = self.tokenizer.convert_tokens_to_ids(tgt_lang)
         self.num_beams = num_beams
 
-    def translate(self, texts: Sequence[str], batch_size: int = 16, max_new_tokens: int = 256) -> list[str]:
+    def translate(self, texts: Sequence[str], batch_size: int = 16, max_new_tokens: int = 256,
+                  no_repeat_ngram_size: int = 3) -> list[str]:
+        """Translate ``texts`` in order.
+
+        Without limits the decoder can loop on short inputs ("simama, simama, ..." for a
+        two-word sentence). Two guards stop that: no 3-gram may repeat in an output, and
+        each batch's output may be at most about twice its longest input (``output_cap``).
+        Inputs are batched by length so a short input never inherits a long input's cap.
+        """
         import torch
 
-        out: list[str] = []
-        for start in range(0, len(texts), batch_size):
-            batch = [normalize_text(t) for t in texts[start:start + batch_size]]
-            enc = self.tokenizer(batch, return_tensors="pt", padding=True, truncation=True,
+        clean = [normalize_text(t) for t in texts]
+        if not clean:
+            return []
+        lengths = [len(ids) for ids in self.tokenizer(clean, truncation=True, max_length=256)["input_ids"]]
+        out = [""] * len(clean)
+        for idx in length_batches(lengths, batch_size):
+            enc = self.tokenizer([clean[i] for i in idx], return_tensors="pt", padding=True, truncation=True,
                                  max_length=256).to(self.device)
+            cap = output_cap(max(lengths[i] for i in idx), max_new_tokens)
             with torch.no_grad():
                 gen = self.model.generate(**enc, forced_bos_token_id=self.tgt_id, num_beams=self.num_beams,
-                                          max_new_tokens=max_new_tokens)
-            out += [s.strip() for s in self.tokenizer.batch_decode(gen, skip_special_tokens=True)]
+                                          max_new_tokens=cap, no_repeat_ngram_size=no_repeat_ngram_size)
+            for i, s in zip(idx, self.tokenizer.batch_decode(gen, skip_special_tokens=True)):
+                out[i] = s.strip()
         return out
+
+
+def length_batches(lengths: Sequence[int], batch_size: int) -> list[list[int]]:
+    """Indices into ``lengths``, shortest first, cut into batches of ``batch_size``."""
+    order = sorted(range(len(lengths)), key=lambda i: lengths[i])
+    return [order[s:s + batch_size] for s in range(0, len(order), batch_size)]
+
+
+def output_cap(input_tokens: int, max_new_tokens: int = 256) -> int:
+    """Most tokens to generate for an input of ``input_tokens``: twice it plus 10, capped.
+
+    Twice the input leaves room for a real translation while cutting a runaway loop short.
+    """
+    return min(max_new_tokens, 2 * input_tokens + 10)

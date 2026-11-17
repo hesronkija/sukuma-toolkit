@@ -83,3 +83,53 @@ def test_cli_translate_without_model_explains(monkeypatch, capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["translate"])
     assert "translate" in str(e.value) or "model" in str(e.value)
+
+
+def test_length_batches_cover_every_input_once_shortest_first():
+    from sukuma_toolkit.translate import length_batches
+    batches = length_batches([9, 2, 30, 4, 2], batch_size=2)
+    assert batches == [[1, 4], [3, 0], [2]]
+    assert sorted(i for b in batches for i in b) == [0, 1, 2, 3, 4]
+
+
+def test_output_cap_scales_with_input_and_respects_the_ceiling():
+    from sukuma_toolkit.translate import output_cap
+    assert output_cap(4) == 18  # a one-word input can't loop for 256 tokens
+    assert output_cap(200) == 256
+    assert output_cap(50, max_new_tokens=64) == 64
+
+
+def test_translate_keeps_order_and_passes_loop_guards():
+    torch = pytest.importorskip("torch")
+    from sukuma_toolkit.translate import Translator, output_cap
+
+    class Enc(dict):
+        def to(self, device):
+            return self
+
+    class FakeTokenizer:  # one token per word, plus an end token
+        def __call__(self, texts, return_tensors=None, **_):
+            ids = [[1] * len(t.split()) + [2] for t in texts]
+            if return_tensors is None:
+                return {"input_ids": ids}
+            self.last = list(texts)
+            width = max(map(len, ids))
+            return Enc(input_ids=torch.tensor([row + [0] * (width - len(row)) for row in ids]))
+
+        def batch_decode(self, gen, skip_special_tokens=True):
+            return [f" out:{t} " for t in self.last]
+
+    calls = []
+
+    class FakeModel:
+        def generate(self, **kw):
+            calls.append(kw)
+            return kw["input_ids"]
+
+    t = Translator.__new__(Translator)  # skip loading a real model
+    t.tokenizer, t.model, t.device, t.tgt_id, t.num_beams = FakeTokenizer(), FakeModel(), "cpu", 7, 4
+    texts = ["a long sentence with many words in it", "short", "two words"]
+    assert t.translate(texts, batch_size=2) == [f"out:{x}" for x in texts]  # original order restored
+    assert [c["max_new_tokens"] for c in calls] == [output_cap(3), output_cap(9)]  # short batch, then long
+    assert all(c["no_repeat_ngram_size"] == 3 and c["forced_bos_token_id"] == 7 for c in calls)
+    assert t.translate([]) == []
