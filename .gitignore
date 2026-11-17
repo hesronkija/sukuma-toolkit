@@ -32,3 +32,9 @@ reports/*sukuma-voices-acl*.tsv
 
 # Split assignments (utterance ids only, CC BY 4.0 metadata): commit these
 !data/splits/*.csv
+
+# Recordings collected from speakers (Kisukuma website): local only
+data/collected/
+
+# Per-clip transcripts of collected recordings quote what speakers wrote: local only until approved
+reports/*_everyday_*.tsv

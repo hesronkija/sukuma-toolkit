@@ -43,6 +43,7 @@ CHUNK = 50  # clips per transcribe() call, to bound peak memory on small machine
 DATASETS = {
     "sukuma-voices-acl": "sartifyllc/Sukuma-Voices-ACL",
     "sukuma-speech-corpus": "joseph-telemala/sukuma-speech-corpus",
+    "everyday": "everyday speech collected on the Kisukuma website (scripts/prepare_collected.py)",
 }
 LEVELS = (
     ("strict", "Strict (exact text)"),
@@ -120,6 +121,35 @@ def load_corpus(n: int, seed: int = 42) -> list[dict]:
     return clips
 
 
+def load_collected(n: int, root: Path | None = None) -> list[dict]:
+    """Up to n clips of the newest prepared website export (rows marked use_for_asr = yes)."""
+    import csv as _csv
+
+    import soundfile as sf
+
+    root = root or ROOT / "data" / "collected"
+    manifests = sorted(root.glob("*/manifest.csv"))
+    if not manifests:
+        raise SystemExit(f"No prepared export under {root}. Run scripts/prepare_collected.py <export.zip> first.")
+    folder = manifests[-1].parent
+    with open(manifests[-1], encoding="utf-8", newline="") as f:
+        rows = [r for r in _csv.DictReader(f) if r["use_for_asr"] == "yes"]
+    clips = []
+    for r in rows[:n]:
+        wav, sr = to_16k(*sf.read(folder / r["wav"], dtype="float32"))
+        clips.append({"id": Path(r["wav"]).stem, "waveform": wav, "sample_rate": sr, "text": r["sukuma"],
+                      "gender": r.get("gender", ""), "participant": r["speaker"]})
+    return clips
+
+
+def load_clips(dataset: str, n: int, seed: int = 42) -> list[dict]:
+    if dataset == "sukuma-voices-acl":
+        return load_voices(n)
+    if dataset == "everyday":
+        return load_collected(n)
+    return load_corpus(n, seed)
+
+
 def make_pipeline(model_card: str):
     from omnilingual_asr.models.inference.pipeline import ASRInferencePipeline
 
@@ -194,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     print(f"Loading {args.n} clips from {args.dataset} ...")
-    clips = load_voices(args.n) if args.dataset == "sukuma-voices-acl" else load_corpus(args.n, args.seed)
+    clips = load_clips(args.dataset, args.n, args.seed)
     print(f"Loading {args.model} (first run downloads the weights) ...")
     r = run(clips, make_pipeline(args.model), args.model, ROOT / "reports", args.batch_size, args.dataset)
     for key, label in LEVELS:

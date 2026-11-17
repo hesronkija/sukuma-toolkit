@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from omnilingual_smoke_test import DATASETS, LEVELS, load_corpus, load_voices  # noqa: E402
+from omnilingual_smoke_test import DATASETS, LEVELS, load_clips  # noqa: E402
 
 from sukuma_toolkit.evaluate import score_levels  # noqa: E402
 
@@ -166,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     print(f"Loading {args.n} clips from {args.dataset} ...")
-    clips = load_voices(args.n) if args.dataset == "sukuma-voices-acl" else load_corpus(args.n, args.seed)
+    clips = load_clips(args.dataset, args.n, args.seed)
     print(f"Loading {args.model} (first run downloads 6.2 GB) ...")
     pipe = make_pipeline(args.model, args.device, args.processor)
     t0 = time.perf_counter()

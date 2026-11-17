@@ -84,6 +84,24 @@ Every Sukuma and Swahili Bible available is copyrighted, so the training data
 and the trained model are for research use only: they live under `data/raw/`
 and `models/` (both gitignored) and are not published.
 
+## Everyday speech (collected)
+
+Everything public is Bible readings or read prompts, so the project collects its
+own everyday Sukuma: speakers translate short Swahili prompts into Sukuma and
+record themselves at [kisukuma.hesronkkz.website](https://kisukuma.hesronkkz.website)
+([source](https://github.com/hesronkija/sukuma-sauti)).
+
+```bash
+python scripts/prepare_collected.py ~/Downloads/kisukuma-2026-11-17.zip   # needs ffmpeg
+python scripts/whisper_baseline.py --dataset everyday -n 1000             # speech test set
+python scripts/eval_translator.py --model models/nllb-suk-swh             # also scores the everyday pairs
+```
+
+`prepare_collected.py` converts each recording to 16 kHz audio, trims silence,
+and sets aside clips that are silent or do not match their text. The result is
+test data only (never trained on) and stays under `data/collected/`
+(gitignored) until the speakers' data is cleared for release.
+
 ## Data
 
 Every public Sukuma source found (16 data sources, plus 6 models) is listed

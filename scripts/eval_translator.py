@@ -39,11 +39,17 @@ def read_tsv(path: Path) -> list[dict]:
 def load_sets(data_dir: Path) -> dict[str, dict]:
     bible = read_tsv(data_dir / "test_bible.tsv")
     udhr = read_tsv(data_dir / "test_udhr.tsv")
-    return {
+    sets = {
         "bible": {"src": [r["suk"] for r in bible], "refs": [[r["swh_suv"] for r in bible], [r["swh_bhn"] for r in bible]],
                   "keys": [r["key"] for r in bible]},
         "udhr": {"src": [r["suk"] for r in udhr], "refs": [[r["swh"] for r in udhr]], "keys": [r["key"] for r in udhr]},
     }
+    everyday = data_dir / "test_everyday.tsv"  # from scripts/prepare_collected.py; optional
+    if everyday.exists():
+        rows = read_tsv(everyday)
+        sets["everyday"] = {"src": [r["suk"] for r in rows], "refs": [[r["swh"] for r in rows]],
+                            "keys": [r["key"] for r in rows]}
+    return sets
 
 
 def score(hyps: list[str], refs: list[list[str]]) -> dict:
@@ -63,12 +69,16 @@ def format_report(results: dict, sets: dict) -> str:
         "scored against two Swahili Bibles. UDHR: the 30 articles of the Universal Declaration of Human Rights, "
         "not Bible text and in plain spelling.",
         "",
-        "| System | Bible chrF++ | Bible BLEU | UDHR chrF++ | UDHR BLEU |",
-        "| --- | --- | --- | --- | --- |",
     ]
+    if "everyday" in sets:
+        lines[-1:] = [lines[-1] + f" Everyday: {len(sets['everyday']['src'])} everyday sentences and words written by "
+                      "Sukuma speakers on the Kisukuma website, paired with the Swahili prompt they translated.", ""]
+    labels = {"bible": "Bible", "udhr": "UDHR", "everyday": "Everyday"}
+    lines += ["| System | " + " | ".join(f"{labels[n]} chrF++ | {labels[n]} BLEU" for n in sets) + " |",
+              "| --- |" + " --- | --- |" * len(sets)]
     for system, r in results.items():
-        lines.append(f"| {names.get(system, system)} | {r['bible']['chrf']:.1f} | {r['bible']['bleu']:.1f} "
-                     f"| {r['udhr']['chrf']:.1f} | {r['udhr']['bleu']:.1f} |")
+        lines.append(f"| {names.get(system, system)} | "
+                     + " | ".join(f"{r[n]['chrf']:.1f} | {r[n]['bleu']:.1f}" for n in sets) + " |")
     lines += ["", "chrF++ (0-100) counts matching character and word n-grams; BLEU counts matching word n-grams. "
               "Higher is better. A rough guide for chrF++: under 30 is mostly wrong, 40-50 conveys the gist, "
               "60+ is good.", ""]
@@ -95,7 +105,8 @@ def run(model_dir: Path | None, data_dir: Path, out_dir: Path, baselines: bool =
         for name, s in sets.items():
             hyps = translate(s["src"])
             results[system][name] = score(hyps, s["refs"])
-            target = out_dir / "translation_udhr_samples.tsv" if name == "udhr" else data_dir / "predictions_bible.tsv"
+            # UDHR is public domain; Bible text and speakers' answers stay in the git-ignored data folder
+            target = out_dir / "translation_udhr_samples.tsv" if name == "udhr" else data_dir / f"predictions_{name}.tsv"
             if system == "fine-tuned" or (system != "copy" and "fine-tuned" not in translators):
                 with target.open("w", encoding="utf-8", newline="") as f:
                     w = csv.writer(f, delimiter="\t")

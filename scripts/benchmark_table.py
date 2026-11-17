@@ -5,7 +5,7 @@
 
 Reads reports/omnilingual_*.json and reports/whisper_*.json (the largest run
 per model and dataset) and writes reports/benchmark_summary.md and
-reports/benchmark_summary.png (word error rate by model, both test sets).
+reports/benchmark_summary.png (word error rate by model, every test set).
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATASET_NAMES = {"sukuma-voices-acl": "Sukuma Voices (Bible)", "sukuma-speech-corpus": "Speech Corpus (prompts)"}
+DATASET_NAMES = {"sukuma-voices-acl": "Sukuma Voices (Bible)", "sukuma-speech-corpus": "Speech Corpus (prompts)",
+                 "everyday": "Everyday speech (collected)"}
 PAPER_WER = 0.2519  # Mgonzo et al. 2026, Whisper Large v3 fine-tune, Sukuma Voices test
 
 
@@ -38,7 +39,8 @@ def collect(report_dir: Path) -> list[dict]:
             best[key] = r
     order = ["omniASR_CTC_300M_v2", "omniASR_CTC_1B_v2", "omniASR_LLM_7B_v2", "sartifyllc/sukuma-voices-asr"]
     rank = {m: i for i, m in enumerate(order)}
-    return sorted(best.values(), key=lambda r: (r["dataset"] != "sukuma-voices-acl", rank.get(r["model"], 99), r["model"]))
+    sets = {d: i for i, d in enumerate(DATASET_NAMES)}
+    return sorted(best.values(), key=lambda r: (sets.get(r["dataset"], 99), rank.get(r["model"], 99), r["model"]))
 
 
 def format_table(results: list[dict]) -> str:
