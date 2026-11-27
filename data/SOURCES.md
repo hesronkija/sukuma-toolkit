@@ -1,7 +1,7 @@
 # Sukuma data sources
 
 Every public Sukuma (`suk`, Glottolog `suku1261`) data source found, as of
-2026-10-02. `data/catalog.json` holds the same information in machine-readable
+2026-10-02 (non-Bible translation sources added 2026-11-27). `data/catalog.json` holds the same information in machine-readable
 form and drives `scripts/fetch_data.py` and `scripts/build_open_data.py`.
 
 **How to get each source**
@@ -30,6 +30,10 @@ form and drives `scripts/fetch_data.py` and `scripts/build_open_data.py`.
 | `fineweb2-suk` | 0.6 MB | ODC-By 1.0 | fetch | [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) web text tagged Sukuma. 94% Sukuma by sentence, but about 88% of that is Bible text. |
 | `glotcc-suk` | 0.1 MB | CC0 1.0 | fetch | [GlotCC-V1](https://huggingface.co/datasets/cis-lmu/GlotCC-V1) minority-language web text. |
 | `udhr-suk` | 1,361 words | Public domain | In repo | UDHR in Sukuma ([OHCHR](https://www.ohchr.org/en/human-rights/universal-declaration/translations/sukuma), UNDP Tanzania), plus Swahili and English. The only general-domain, non-religious text found. |
+| `storybooks-tanzania-suk` | 4 stories, 31 sentences | CC BY 3.0 (2) / CC BY-NC 3.0 (2) | `scripts/build_extra_pairs.py` downloads them | Kisukuma children's stories from [Global Storybooks Tanzania](https://global-asp.github.io/storybooks-tanzania/stories/suk) (from the African Storybook), with Swahili and English for every page. Translated by Edgar & Nicholaus Ngelela. Used as extra training pairs; credit the authors. |
+| `kisukuma-website` | 316 answers, 6 speakers (export of 2026-11-27) | Contributors' data; not public | manual: admin page export | Everyday Sukuma written by speakers on the project's own data-collection website, each paired with the Swahili prompt. `scripts/prepare_collected.py` checks it; half of the prompts go to training, half stay as the test. |
+| `nukta-kamusi-suk` | 169 phrases (Sukuma, English), 94 words (Sukuma, Swahili, English) | No license stated | manual: PDF from [Nukta Kamusi](https://kamusi.nukta.co.tz/languages/kisukuma) | Community dictionary, v1.0-alpha, with known errors. Phrases given Swahili by hand and reviewed. Local research use only until Nukta gives permission. |
+| `afrimmt-ea` | 6,394 Swahili→Sukuma pairs (reported) | CC BY (reported) | not yet available | [AfriMMT-EA](https://aclanthology.org/2026.findings-eacl.179), Findings of EACL 2026. The paper says the data is released, but the repository is not public; source given only as "published resources". |
 
 ## Lexicon, typology and phonology
 

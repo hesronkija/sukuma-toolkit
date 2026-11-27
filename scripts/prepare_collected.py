@@ -27,7 +27,9 @@ Two test sets come out of it, ready for the benchmark scripts:
 - translation: data/raw/mt/test_everyday.tsv, every written answer paired with
   its Swahili prompt. eval_translator.py scores it when the file exists.
 
-These are test data. Never train on them, or the scores stop meaning anything.
+These are test data. To train on part of them, use
+scripts/build_extra_pairs.py --everyday-train-share, which moves whole prompts
+to training and keeps the rest as the test; never train on the test half.
 
 Writes to data/collected/<export name>/ (git-ignored: these are people's
 voices; publish only with their consent and your instructor's approval).

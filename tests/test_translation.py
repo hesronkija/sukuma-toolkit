@@ -75,6 +75,25 @@ def test_eval_translator_with_fake_systems(tmp_path):
     assert (data / "predictions_bible.tsv").exists()  # Bible outputs stay under data/raw (gitignored)
 
 
+def test_eval_translator_puts_an_earlier_model_in_its_own_row(tmp_path):
+    pytest.importorskip("sacrebleu")
+    mod = _load("eval_translator")
+    data = tmp_path / "mt"
+    data.mkdir()
+    _write(data / "test_bible.tsv", ["key", "suk", "swh_suv", "swh_bhn"],
+           [["RUT.1.1", "Yesu akayomba", "Yesu akasema", "Yesu alisema"]])
+    _write(data / "test_udhr.tsv", ["key", "suk", "swh"], [["UDHR.1", "Banhu bose", "Watu wote"]])
+    _write(data / "test_everyday.tsv", ["key", "suk", "swh"], [["spk-a_p1", "Nanogaga sana", "Nimechoka sana."]])
+    perfect = {"Yesu akayomba": "Yesu akasema", "Banhu bose": "Watu wote", "Nanogaga sana": "Nimechoka sana."}
+    res = mod.run(None, data, tmp_path / "reports",
+                  translators={"earlier": lambda xs: list(xs), "fine-tuned": lambda xs: [perfect[x] for x in xs]})
+    assert res["fine-tuned"]["everyday"]["chrf"] > res["earlier"]["everyday"]["chrf"]
+    md = (tmp_path / "reports" / "translation.md").read_text(encoding="utf-8")
+    assert "earlier model" in md and "Everyday chrF++" in md
+    rows = list(csv.reader((data / "predictions_everyday.tsv").open(encoding="utf-8"), delimiter="\t"))
+    assert rows[0][-1] == "fine-tuned_output"  # predictions come from the new model, not the earlier one
+
+
 def test_cli_translate_without_model_explains(monkeypatch, capsys):
     from sukuma_toolkit import cli
 

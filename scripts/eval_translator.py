@@ -3,6 +3,7 @@
 
     python scripts/eval_translator.py --model models/nllb-suk-swh
     python scripts/eval_translator.py --baselines          # also score the two baselines
+    python scripts/eval_translator.py --model NEW --compare OLD   # an earlier model in the same table
 
 Metrics (sacrebleu): chrF++ (character n-grams; the fairer score for
 agglutinative languages) and BLEU. Bible verses are scored against two
@@ -61,7 +62,7 @@ def score(hyps: list[str], refs: list[list[str]]) -> dict:
 
 def format_report(results: dict, sets: dict) -> str:
     names = {"copy": "Copy the Sukuma input (floor)", "nllb-as-swh": "NLLB-600M, no fine-tuning",
-             "fine-tuned": "NLLB-600M fine-tuned on Sukuma (ours)"}
+             "earlier": "NLLB-600M fine-tuned, earlier model", "fine-tuned": "NLLB-600M fine-tuned on Sukuma (ours)"}
     lines = [
         "# Sukuma -> Swahili translation",
         "",
@@ -85,7 +86,8 @@ def format_report(results: dict, sets: dict) -> str:
     return "\n".join(lines)
 
 
-def run(model_dir: Path | None, data_dir: Path, out_dir: Path, baselines: bool = False, translators=None) -> dict:
+def run(model_dir: Path | None, data_dir: Path, out_dir: Path, baselines: bool = False, translators=None,
+        compare_dir: Path | None = None) -> dict:
     """``translators`` maps system name -> callable(list[str]) -> list[str] (tests inject fakes)."""
     sets = load_sets(data_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -96,6 +98,8 @@ def run(model_dir: Path | None, data_dir: Path, out_dir: Path, baselines: bool =
         if baselines:
             translators["copy"] = lambda xs: list(xs)
             translators["nllb-as-swh"] = Translator(BASE_MODEL, src_lang="swh_Latn").translate
+        if compare_dir:
+            translators["earlier"] = Translator(compare_dir).translate
         if model_dir:
             translators["fine-tuned"] = Translator(model_dir).translate
     results: dict[str, dict] = {}
@@ -107,7 +111,7 @@ def run(model_dir: Path | None, data_dir: Path, out_dir: Path, baselines: bool =
             results[system][name] = score(hyps, s["refs"])
             # UDHR is public domain; Bible text and speakers' answers stay in the git-ignored data folder
             target = out_dir / "translation_udhr_samples.tsv" if name == "udhr" else data_dir / f"predictions_{name}.tsv"
-            if system == "fine-tuned" or (system != "copy" and "fine-tuned" not in translators):
+            if system == "fine-tuned" or (system == "nllb-as-swh" and "fine-tuned" not in translators):
                 with target.open("w", encoding="utf-8", newline="") as f:
                     w = csv.writer(f, delimiter="\t")
                     w.writerow(["key", "sukuma", "reference", f"{system}_output"])
@@ -125,10 +129,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", type=Path, help="fine-tuned model directory (from train_translator.py)")
     ap.add_argument("--data", type=Path, default=ROOT / "data" / "raw" / "mt")
     ap.add_argument("--baselines", action="store_true", help="also score the copy and no-fine-tuning baselines")
+    ap.add_argument("--compare", type=Path, help="an earlier fine-tuned model to score in the same table")
     args = ap.parse_args(argv)
     if not args.model and not args.baselines:
         ap.error("give --model and/or --baselines")
-    results = run(args.model, args.data, ROOT / "reports", args.baselines)
+    results = run(args.model, args.data, ROOT / "reports", args.baselines, compare_dir=args.compare)
     print(format_report(results, load_sets(args.data)))
     return 0
 

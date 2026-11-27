@@ -14,6 +14,10 @@ About 25 minutes per epoch on a Colab L4. The trained model is derived from
 copyrighted Bible text: keep it private (Drive, or a private Hub repo).
 
 Writes the model and tokenizer to --out (default models/nllb-suk-swh).
+
+--extra adds small non-Bible pair files (scripts/build_extra_pairs.py), each
+pair repeated --extra-repeat times so a few hundred pairs still count next to
+84,000 verses.
 """
 
 from __future__ import annotations
@@ -71,9 +75,18 @@ class PairDataset:
         return self.tok(src, text_target=r["swh"], truncation=True, max_length=self.max_len)
 
 
+def with_extra(train_rows: list[dict], extra: list[Path], repeat: int, seed: int = 42) -> list[dict]:
+    """Training rows plus every extra pair ``repeat`` times, shuffled together."""
+    rows = list(train_rows)
+    for path in extra:
+        rows += [r for r in read_tsv(path) if r["suk"].strip() and r["swh"].strip()] * repeat
+    random.Random(seed).shuffle(rows)
+    return rows
+
+
 def train(data_dir: Path, out_dir: Path, base_model: str = BASE_MODEL, epochs: float = 1.0, batch_size: int = 16,
           lr: float = 1e-4, max_steps: int = -1, max_len: int = 128, limit: int = 0, seed: int = 42,
-          checkpoints: Path | None = None) -> Path:
+          checkpoints: Path | None = None, extra: list[Path] | None = None, extra_repeat: int = 20) -> Path:
     import torch
     from transformers import (AutoModelForSeq2SeqLM, AutoTokenizer, DataCollatorForSeq2Seq, Seq2SeqTrainer,
                               Seq2SeqTrainingArguments)
@@ -85,6 +98,10 @@ def train(data_dir: Path, out_dir: Path, base_model: str = BASE_MODEL, epochs: f
     dev_rows = read_tsv(data_dir / "dev.tsv")
     if limit:
         train_rows, dev_rows = train_rows[:limit], dev_rows[:max(2, limit // 10)]
+    if extra:
+        n_bible = len(train_rows)
+        train_rows = with_extra(train_rows, extra, extra_repeat, seed)
+        print(f"+ {(len(train_rows) - n_bible) // extra_repeat:,} extra pairs x {extra_repeat}")
     print(f"{len(train_rows):,} training pairs, {len(dev_rows):,} dev pairs")
     gpu = torch.cuda.is_available()
     args = Seq2SeqTrainingArguments(
@@ -135,9 +152,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-steps", type=int, default=-1, help="stop early (smoke tests)")
     ap.add_argument("--limit", type=int, default=0, help="use only the first N training pairs (smoke tests)")
     ap.add_argument("--checkpoints", type=Path, help="where to keep mid-training checkpoints (default: <out>/checkpoints)")
+    ap.add_argument("--extra", type=Path, nargs="*", default=[], help="extra pair TSVs (key, suk, swh)")
+    ap.add_argument("--extra-repeat", type=int, default=20, help="how many times each extra pair is shown")
     args = ap.parse_args(argv)
     train(args.data, args.out, args.base_model, args.epochs, args.batch_size, args.lr, args.max_steps,
-          limit=args.limit, checkpoints=args.checkpoints)
+          limit=args.limit, checkpoints=args.checkpoints, extra=args.extra, extra_repeat=args.extra_repeat)
     return 0
 
 
