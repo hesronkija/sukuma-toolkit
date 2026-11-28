@@ -7,7 +7,7 @@
     sukuma stats sentences.csv                   # corpus report (Markdown)
     sukuma score refs.txt hyps.txt               # WER / CER at three levels
     sukuma translate --model models/nllb-suk-swh sukuma.txt   # Sukuma -> Swahili (needs a trained model)
-    sukuma tr "Nalija kaya"                      # one sentence; tr = translate; model from $SUKUMA_MT_MODEL
+    sukuma tr "Nalija kaya"                      # one sentence; tr = translate (model: see translate.py)
     sukuma tr                                    # interactive: load the model once, then type sentences
 
 Files are read one sentence per line (``-`` or no file means standard input).
@@ -95,12 +95,17 @@ def cmd_translate(args) -> int:
     if interactive:
         print("Loading the translation model...", file=sys.stderr, flush=True)
     try:
-        from sukuma_toolkit.translate import Translator
-        translator = Translator(args.model, num_beams=args.beams)
+        from sukuma_toolkit.translate import Translator, resolve_model
+        model = resolve_model(args.model)
+        translator = Translator(model, num_beams=args.beams)
     except ImportError:
         raise SystemExit('sukuma: translation needs extra packages: pip install "sukuma-toolkit[translate]"')
     except (ValueError, OSError) as e:
-        raise SystemExit(f"sukuma: {e}. Train a model with scripts/train_translator.py, then pass --model")
+        if Path(model).exists():
+            raise SystemExit(f"sukuma: could not load the model in {model}: {e}")
+        raise SystemExit(f"sukuma: could not load the model {model!r} ({e}).\n"
+                         "It is private on Hugging Face: run `hf auth login` with an account that has access, "
+                         "or pass --model with a local model folder (or set $SUKUMA_MT_MODEL).")
     if interactive:
         return translate_interactive(translator)
     lines = read_lines(words[0] if is_file else None) if is_file or not words else [" ".join(words)]
@@ -150,7 +155,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("translate", aliases=["tr"], help="translate Sukuma to Swahili with a fine-tuned model")
     p.add_argument("text", nargs="*", metavar="TEXT_OR_FILE",
                    help="a sentence to translate, or a file of sentences (none: stdin, or interactive in a terminal)")
-    p.add_argument("--model", help="model directory from scripts/train_translator.py (default: $SUKUMA_MT_MODEL)")
+    p.add_argument("--model", help="model folder or Hugging Face repo (default: $SUKUMA_MT_MODEL, else the private "
+                   "hesronkija/nllb-suk-swh-v2, downloaded once)")
     p.add_argument("--beams", type=int, default=4, help="beam size (1 is fastest)")
     p.set_defaults(func=cmd_translate)
     return ap

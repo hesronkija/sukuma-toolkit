@@ -10,6 +10,12 @@ Sukuma-Swahili sentence pairs. This module loads such a model and translates.
 Needs ``pip install sukuma-toolkit[translate]`` (torch, transformers, sentencepiece).
 The toolkit ships no trained model: the only large Sukuma-Swahili parallel text
 is copyrighted Bible translations, so a model trained on it stays private.
+
+Where the model comes from, first match wins: the ``model_dir`` argument, the
+``$SUKUMA_MT_MODEL`` environment variable, then ``DEFAULT_MODEL``, a *private*
+Hugging Face repo. A private repo downloads only for an account that has access
+(run ``hf auth login`` once); the download is cached, so it happens once.
+``scripts/upload_model.py`` puts a trained model there.
 """
 
 from __future__ import annotations
@@ -23,6 +29,12 @@ from sukuma_toolkit.normalize import normalize_text
 SUKUMA_CODE = "suk_Latn"
 SWAHILI_CODE = "swh_Latn"
 MODEL_ENV = "SUKUMA_MT_MODEL"
+DEFAULT_MODEL = "hesronkija/nllb-suk-swh-v2"  # private Hugging Face repo (Bible-trained: research use only)
+
+
+def resolve_model(model_dir: str | Path | None = None) -> str:
+    """The model to load: the argument, else $SUKUMA_MT_MODEL, else DEFAULT_MODEL."""
+    return str(model_dir or os.environ.get(MODEL_ENV) or DEFAULT_MODEL)
 
 
 class Translator:
@@ -33,9 +45,7 @@ class Translator:
         import torch
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-        model_dir = model_dir or os.environ.get(MODEL_ENV)
-        if not model_dir:
-            raise ValueError(f"no model: pass a model directory or set ${MODEL_ENV}")
+        model_dir = resolve_model(model_dir)
         self.device = device or ("cuda" if torch.cuda.is_available() else
                                  "mps" if torch.backends.mps.is_available() else "cpu")
         self.tokenizer = AutoTokenizer.from_pretrained(str(model_dir))

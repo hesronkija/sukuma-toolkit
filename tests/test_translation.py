@@ -97,7 +97,7 @@ def test_eval_translator_puts_an_earlier_model_in_its_own_row(tmp_path):
 def test_cli_translate_without_model_explains(monkeypatch, capsys):
     from sukuma_toolkit import cli
 
-    monkeypatch.delenv("SUKUMA_MT_MODEL", raising=False)
+    monkeypatch.setenv("SUKUMA_MT_MODEL", "/nonexistent/sukuma-model")  # never touch the network in tests
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO("Banhu bose\n"))
     with pytest.raises(SystemExit) as e:
         cli.main(["translate"])
@@ -206,3 +206,27 @@ def test_cli_translate_interactive_until_empty_line(monkeypatch, capsys):
     assert cli.main(["tr"]) == 0
     out = capsys.readouterr().out
     assert "Swahili > swh:Nalija kaya" in out and "Swahili > swh:Olyaga?" in out and "not read" not in out
+
+
+def test_model_resolution_order(monkeypatch):
+    from sukuma_toolkit.translate import DEFAULT_MODEL, resolve_model
+
+    monkeypatch.delenv("SUKUMA_MT_MODEL", raising=False)
+    assert resolve_model() == DEFAULT_MODEL
+    monkeypatch.setenv("SUKUMA_MT_MODEL", "models/local")
+    assert resolve_model() == "models/local"
+    assert resolve_model("other") == "other"
+
+
+def test_cli_explains_private_model_when_download_fails(monkeypatch):
+    from sukuma_toolkit import cli
+
+    class NoAccess:
+        def __init__(self, model_dir=None, num_beams=4):
+            raise OSError("401 Unauthorized")
+
+    monkeypatch.delenv("SUKUMA_MT_MODEL", raising=False)
+    monkeypatch.setattr("sukuma_toolkit.translate.Translator", NoAccess)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["tr", "Nalija kaya"])
+    assert "hf auth login" in str(e.value) and "hesronkija/nllb-suk-swh-v2" in str(e.value)

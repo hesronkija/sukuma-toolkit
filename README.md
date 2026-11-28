@@ -77,11 +77,17 @@ two baselines. Run it on a GPU with
 
 ```bash
 pip install -e ".[translate]"
-export SUKUMA_MT_MODEL="$PWD/models/nllb-suk-swh-v2"   # once; put it in ~/.zshrc to keep it
+hf auth login                    # once per machine; the model repo is private
 sukuma tr "Nalija kaya"          # one sentence (tr is short for translate)
 sukuma tr                        # interactive: the model loads once, then type sentences
 sukuma tr sentences.txt          # a file, one sentence per line
 ```
+
+The first `sukuma tr` downloads the model from the private Hugging Face repo
+`hesronkija/nllb-suk-swh-v2` (about 2.5 GB, cached after that). It only works
+for accounts with access. To use a local copy instead, pass `--model <folder>`
+or set `SUKUMA_MT_MODEL`. `scripts/upload_model.py` uploads a newly trained
+model (section 6 of the Colab notebook).
 
 Every Sukuma and Swahili Bible available is copyrighted, so the training data
 and the trained model are for research use only: they live under `data/raw/`
