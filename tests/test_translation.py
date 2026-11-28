@@ -152,3 +152,57 @@ def test_translate_keeps_order_and_passes_loop_guards():
     assert [c["max_new_tokens"] for c in calls] == [output_cap(3), output_cap(9)]  # short batch, then long
     assert all(c["no_repeat_ngram_size"] == 3 and c["forced_bos_token_id"] == 7 for c in calls)
     assert t.translate([]) == []
+
+
+class _FakeTranslator:
+    def __init__(self, model_dir=None, num_beams=4):
+        pass
+
+    def translate(self, texts):
+        return [f"swh:{x}" for x in texts]
+
+
+def _fake(monkeypatch):
+    monkeypatch.setattr("sukuma_toolkit.translate.Translator", _FakeTranslator)
+
+
+def test_cli_tr_alias_translates_words_as_one_sentence(monkeypatch, capsys):
+    from sukuma_toolkit import cli
+
+    _fake(monkeypatch)
+    assert cli.main(["tr", "Nalija", "kaya"]) == 0
+    assert capsys.readouterr().out == "swh:Nalija kaya\n"
+
+
+def test_cli_translate_reads_a_file(monkeypatch, capsys, tmp_path):
+    from sukuma_toolkit import cli
+
+    _fake(monkeypatch)
+    f = tmp_path / "in.txt"
+    f.write_text("Nalija kaya\n\nOlyaga?\n", encoding="utf-8")
+    assert cli.main(["translate", str(f)]) == 0
+    assert capsys.readouterr().out == "swh:Nalija kaya\n\nswh:Olyaga?\n"
+
+
+def test_cli_translate_reads_piped_stdin(monkeypatch, capsys):
+    from sukuma_toolkit import cli
+
+    _fake(monkeypatch)
+    monkeypatch.setattr("sys.stdin", __import__("io").StringIO("Olyaga?\n"))
+    assert cli.main(["tr"]) == 0
+    assert capsys.readouterr().out == "swh:Olyaga?\n"
+
+
+def test_cli_translate_interactive_until_empty_line(monkeypatch, capsys):
+    from sukuma_toolkit import cli
+
+    _fake(monkeypatch)
+
+    class Tty(__import__("io").StringIO):
+        def isatty(self):
+            return True
+
+    monkeypatch.setattr("sys.stdin", Tty("Nalija kaya\nOlyaga?\n\nnot read\n"))
+    assert cli.main(["tr"]) == 0
+    out = capsys.readouterr().out
+    assert "Swahili > swh:Nalija kaya" in out and "Swahili > swh:Olyaga?" in out and "not read" not in out

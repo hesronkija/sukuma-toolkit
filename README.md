@@ -77,7 +77,10 @@ two baselines. Run it on a GPU with
 
 ```bash
 pip install -e ".[translate]"
-echo "Banhu bose bakabyalagwa na wiyabi." | sukuma translate --model models/nllb-suk-swh
+export SUKUMA_MT_MODEL="$PWD/models/nllb-suk-swh-v2"   # once; put it in ~/.zshrc to keep it
+sukuma tr "Nalija kaya"          # one sentence (tr is short for translate)
+sukuma tr                        # interactive: the model loads once, then type sentences
+sukuma tr sentences.txt          # a file, one sentence per line
 ```
 
 Every Sukuma and Swahili Bible available is copyrighted, so the training data

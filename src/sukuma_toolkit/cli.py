@@ -7,6 +7,8 @@
     sukuma stats sentences.csv                   # corpus report (Markdown)
     sukuma score refs.txt hyps.txt               # WER / CER at three levels
     sukuma translate --model models/nllb-suk-swh sukuma.txt   # Sukuma -> Swahili (needs a trained model)
+    sukuma tr "Nalija kaya"                      # one sentence; tr = translate; model from $SUKUMA_MT_MODEL
+    sukuma tr                                    # interactive: load the model once, then type sentences
 
 Files are read one sentence per line (``-`` or no file means standard input).
 A .csv with a ``suk`` column or a .tsv with a ``text`` column also works.
@@ -85,6 +87,13 @@ def cmd_score(args) -> int:
 
 
 def cmd_translate(args) -> int:
+    # What to translate: a file (or "-" for stdin), the words typed after the command (one sentence),
+    # piped stdin, or nothing at all from a terminal, which starts an interactive session.
+    words = args.text
+    is_file = len(words) == 1 and (words[0] == "-" or Path(words[0]).is_file())
+    interactive = not words and sys.stdin.isatty()
+    if interactive:
+        print("Loading the translation model...", file=sys.stderr, flush=True)
     try:
         from sukuma_toolkit.translate import Translator
         translator = Translator(args.model, num_beams=args.beams)
@@ -92,10 +101,25 @@ def cmd_translate(args) -> int:
         raise SystemExit('sukuma: translation needs extra packages: pip install "sukuma-toolkit[translate]"')
     except (ValueError, OSError) as e:
         raise SystemExit(f"sukuma: {e}. Train a model with scripts/train_translator.py, then pass --model")
-    lines = read_lines(args.file)
+    if interactive:
+        return translate_interactive(translator)
+    lines = read_lines(words[0] if is_file else None) if is_file or not words else [" ".join(words)]
     for line, out in zip(lines, translator.translate([x for x in lines])):
         print(out if line.strip() else "")
     return 0
+
+
+def translate_interactive(translator) -> int:
+    print("Type Sukuma and press Enter. An empty line or Ctrl-D quits.", file=sys.stderr)
+    while True:
+        try:
+            line = input("Sukuma  > ")
+        except (EOFError, KeyboardInterrupt):
+            print(file=sys.stderr)
+            return 0
+        if not line.strip():
+            return 0
+        print("Swahili > " + translator.translate([line])[0], flush=True)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -123,8 +147,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("hypotheses")
     p.set_defaults(func=cmd_score)
 
-    p = sub.add_parser("translate", help="translate Sukuma to Swahili with a fine-tuned model")
-    p.add_argument("file", nargs="?")
+    p = sub.add_parser("translate", aliases=["tr"], help="translate Sukuma to Swahili with a fine-tuned model")
+    p.add_argument("text", nargs="*", metavar="TEXT_OR_FILE",
+                   help="a sentence to translate, or a file of sentences (none: stdin, or interactive in a terminal)")
     p.add_argument("--model", help="model directory from scripts/train_translator.py (default: $SUKUMA_MT_MODEL)")
     p.add_argument("--beams", type=int, default=4, help="beam size (1 is fastest)")
     p.set_defaults(func=cmd_translate)
