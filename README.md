@@ -84,7 +84,7 @@ sukuma tr sentences.txt          # a file, one sentence per line
 ```
 
 The first `sukuma tr` downloads the model from the private Hugging Face repo
-`hesronkija/nllb-suk-swh-v2` (about 2.5 GB, cached after that). It only works
+`khakichronicles/nllb-suk-swh-v2` (about 2.5 GB, cached after that). It only works
 for accounts with access. To use a local copy instead, pass `--model <folder>`
 or set `SUKUMA_MT_MODEL`. `scripts/upload_model.py` uploads a newly trained
 model (section 6 of the Colab notebook).

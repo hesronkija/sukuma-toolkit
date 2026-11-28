@@ -29,7 +29,7 @@ from sukuma_toolkit.normalize import normalize_text
 SUKUMA_CODE = "suk_Latn"
 SWAHILI_CODE = "swh_Latn"
 MODEL_ENV = "SUKUMA_MT_MODEL"
-DEFAULT_MODEL = "hesronkija/nllb-suk-swh-v2"  # private Hugging Face repo (Bible-trained: research use only)
+DEFAULT_MODEL = "khakichronicles/nllb-suk-swh-v2"  # private Hugging Face repo (Bible-trained: research use only)
 
 
 def resolve_model(model_dir: str | Path | None = None) -> str:

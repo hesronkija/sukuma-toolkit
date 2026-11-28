@@ -229,4 +229,4 @@ def test_cli_explains_private_model_when_download_fails(monkeypatch):
     monkeypatch.setattr("sukuma_toolkit.translate.Translator", NoAccess)
     with pytest.raises(SystemExit) as e:
         cli.main(["tr", "Nalija kaya"])
-    assert "hf auth login" in str(e.value) and "hesronkija/nllb-suk-swh-v2" in str(e.value)
+    assert "hf auth login" in str(e.value) and "khakichronicles/nllb-suk-swh-v2" in str(e.value)

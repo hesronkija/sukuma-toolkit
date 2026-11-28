@@ -156,7 +156,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("text", nargs="*", metavar="TEXT_OR_FILE",
                    help="a sentence to translate, or a file of sentences (none: stdin, or interactive in a terminal)")
     p.add_argument("--model", help="model folder or Hugging Face repo (default: $SUKUMA_MT_MODEL, else the private "
-                   "hesronkija/nllb-suk-swh-v2, downloaded once)")
+                   "khakichronicles/nllb-suk-swh-v2, downloaded once)")
     p.add_argument("--beams", type=int, default=4, help="beam size (1 is fastest)")
     p.set_defaults(func=cmd_translate)
     return ap
